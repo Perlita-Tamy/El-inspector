@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Juegos Dinámicos | El Inspector</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --wood-desk: #140d0a;
+      --leather-outer: #2c180e;
+      --leather-edge: #422415;
+      --gold-corner: #d4a34b;
+      --page-surface: #f9f5ea;
+      --page-shadow: #dfcfab;
+      --spine-dark: rgba(28, 15, 8, 0.58);
+      --ink: #2b221a;
+      --ink-sub: #544537;
+      --ink-muted: #7d6b59;
+      --ribbon-red: #881e14;
+      --err-ink: #991b1b;
+      --ok-ink: #1f5e3b;
+      --gold-tag: #855318;
+      --line: #dfd3ba;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: var(--wood-desk);
+      background-image:
+        radial-gradient(ellipse at center, rgba(65, 41, 26, 0.45) 0%, rgba(10, 6, 4, 0.98) 100%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 6px);
+      color: var(--ink);
+      font-family: 'Alegreya', Georgia, serif;
+      padding: 0.8rem 0.5rem;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* ===== Libro (mismo estilo que la página principal) ===== */
+    .book-wrapper {
+      width: 98%;
+      max-width: 1720px;
+      position: relative;
+      padding: 10px 18px 14px 18px;
+      background: linear-gradient(135deg, var(--leather-edge) 0%, var(--leather-outer) 100%);
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.85), 0 8px 20px rgba(0,0,0,0.6), inset 0 0 15px rgba(0,0,0,0.7);
+      animation: bookIn 0.7s cubic-bezier(.2,.8,.2,1);
+    }
+    @keyframes bookIn {
+      from { opacity: 0; transform: translateY(18px) scale(0.985); }
+      to { opacity: 1; transform: none; }
+    }
+    .corner { position: absolute; width: 44px; height: 44px; border: 3.5px solid var(--gold-corner); pointer-events: none; z-index: 20; }
+    .corner-tl { top: 5px; left: 6px; border-right: none; border-bottom: none; border-top-left-radius: 12px; }
+    .corner-tr { top: 5px; right: 6px; border-left: none; border-bottom: none; border-top-right-radius: 12px; }
+    .corner-bl { bottom: 6px; left: 6px; border-right: none; border-top: none; border-bottom-left-radius: 12px; }
+    .corner-br { bottom: 6px; right: 6px; border-left: none; border-top: none; border-bottom-right-radius: 12px; }
+    .book-ribbon {
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      width: 28px; height: 75px;
+      background: linear-gradient(to right, #9e2318 0%, #ba3124 50%, #75140c 100%);
+      box-shadow: 2px 6px 14px rgba(0,0,0,0.55);
+      z-index: 25;
+      clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 50% 82%, 0% 100%);
+    }
+    .book-block { display: flex; position: relative; border-radius: 8px; overflow: hidden; box-shadow: 0 12px 24px rgba(0,0,0,0.45); }
+    .page-edges-left, .page-edges-right { width: 20px; flex-shrink: 0; }
+    .page-edges-left {
+      background: repeating-linear-gradient(to right, #bda27e 0px, #e8dcbf 2px, #9e8460 3px, #e8dcbf 4px), linear-gradient(to right, rgba(0,0,0,0.35) 0%, transparent 100%);
+      box-shadow: inset -3px 0 6px rgba(0,0,0,0.25);
+    }
+    .page-edges-right {
+      background: repeating-linear-gradient(to right, #e8dcbf 0px, #9e8460 1px, #e8dcbf 2px, #bda27e 4px), linear-gradient(to left, rgba(0,0,0,0.35) 0%, transparent 100%);
+      box-shadow: inset 3px 0 6px rgba(0,0,0,0.25);
+    }
+    .open-book-pages {
+      flex: 1; display: grid; grid-template-columns: 1fr 1fr; position: relative;
+      background: var(--page-surface);
+      border-bottom: 7px solid #cfbfa0;
+      box-shadow: inset 0 -4px 6px rgba(90,70,50,0.2);
+      min-height: 640px;
+    }
+    .book-spine-crease {
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 60px; transform: translateX(-50%);
+      background: linear-gradient(to right, rgba(0,0,0,0) 0%, var(--spine-dark) 40%, rgba(15,8,4,0.75) 50%, var(--spine-dark) 60%, rgba(0,0,0,0) 100%);
+      pointer-events: none; z-index: 10;
+    }
+    .page-left {
+      padding: 2.2rem 2.6rem 2.2rem 3rem;
+      background: linear-gradient(to right, #fbf7ee 82%, var(--page-shadow) 100%);
+      display: flex; flex-direction: column; gap: 1.3rem;
+      border-right: 1px solid rgba(138,109,74,0.25);
+    }
+    .page-right {
+      padding: 2.2rem 3rem 2.2rem 2.8rem;
+      background: linear-gradient(to left, #fbf7ee 82%, var(--page-shadow) 100%);
+      display: flex; flex-direction: column; gap: 1.2rem;
+      position: relative;
+    }
+    @media (max-width: 950px) {
+      .open-book-pages { grid-template-columns: 1fr; }
+      .book-spine-crease, .page-edges-left, .page-edges-right { display: none; }
+      .page-left, .page-right { padding: 1.6rem 1.4rem; }
+    }
+
+    /* ===== Encabezado ===== */
+    .back-link {
+      align-self: flex-start;
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      text-decoration: none;
+      font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.78rem; font-weight: 600;
+      color: var(--ink-sub);
+      background: #f2e7cd; border: 1px solid #d4c29d;
+      padding: 0.4rem 0.85rem 0.4rem 0.7rem; border-radius: 20px;
+      transition: all 0.2s ease;
+    }
+    .back-link:hover { background: var(--ribbon-red); color: #fcefd6; border-color: #50120b; transform: translateX(-3px); }
+    header { text-align: center; border-bottom: 2px double #bda06b; padding-bottom: 0.8rem; }
+    .brand-title {
+      font-family: 'Cinzel', serif; font-size: 2.1rem; font-weight: 700;
+      color: var(--ribbon-red); letter-spacing: 0.05em;
+      text-shadow: 1px 1px 0 rgba(255,255,255,0.85);
+    }
+    .brand-subtitle { font-size: 0.98rem; font-style: italic; color: var(--ink-muted); margin-top: 0.2rem; }
+
+    .folio-title {
+      font-family: 'Cinzel', serif; font-size: 0.86rem; font-weight: 700;
+      letter-spacing: 0.06em; color: var(--ink-sub); text-transform: uppercase;
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px dashed #c4ad82; padding-bottom: 0.35rem;
+    }
+
+    /* ===== Marcador (HUD) ===== */
+    .hud { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
+    .hud-box {
+      background: #fffdfa; border: 1px solid var(--line); border-radius: 8px;
+      padding: 0.7rem 0.9rem; display: flex; flex-direction: column; gap: 0.1rem;
+    }
+    .hud-label { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); }
+    .hud-value { font-family: 'Cinzel', serif; font-size: 1.55rem; font-weight: 700; color: var(--ink); line-height: 1.1; }
+    .hud-value.red { color: var(--ribbon-red); }
+    .hud-value.bump { animation: bump 0.4s ease; }
+    @keyframes bump { 40% { transform: scale(1.22); color: var(--ok-ink); } }
+    .lives { font-size: 1.25rem; letter-spacing: 0.15rem; }
+    .lives .lost { filter: grayscale(1); opacity: 0.28; }
+    .lives .shake { display: inline-block; animation: shake 0.5s ease; }
+    @keyframes shake { 20%,60% { transform: translateX(-4px) rotate(-8deg); } 40%,80% { transform: translateX(4px) rotate(8deg); } }
+
+    .progress-wrap { display: flex; flex-direction: column; gap: 0.4rem; }
+    .progress-dots { display: flex; gap: 6px; flex-wrap: wrap; }
+    .dot { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #cdb990; background: #fffdfa; display: grid; place-items: center; font-size: 0.7rem; color: #fff; transition: all 0.3s ease; }
+    .dot.ok { background: var(--ok-ink); border-color: var(--ok-ink); }
+    .dot.bad { background: var(--err-ink); border-color: var(--err-ink); }
+    .dot.now { border-color: var(--ribbon-red); box-shadow: 0 0 0 3px rgba(136,30,20,0.18); }
+
+    .intro-text { font-size: 1.05rem; line-height: 1.6; color: var(--ink-sub); }
+    .intro-text strong { color: var(--ribbon-red); }
+    .rules-list { list-style: none; display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.98rem; color: var(--ink-sub); }
+    .rules-list li { display: flex; gap: 0.6rem; align-items: baseline; }
+
+    .records { display: flex; flex-direction: column; gap: 0.4rem; }
+    .record-row { display: flex; justify-content: space-between; font-size: 0.98rem; padding: 0.35rem 0.6rem; background: #fffdfa; border: 1px solid var(--line); border-radius: 5px; }
+    .record-row b { font-family: 'Cinzel', serif; color: var(--ribbon-red); }
+
+    .log { display: flex; flex-direction: column; gap: 0.45rem; max-height: 220px; overflow-y: auto; padding-right: 0.3rem; }
+    .log::-webkit-scrollbar { width: 5px; }
+    .log::-webkit-scrollbar-thumb { background: #d8c8a6; border-radius: 4px; }
+    .log-item { font-size: 0.9rem; padding: 0.45rem 0.65rem; background: #fffdfa; border: 1px solid var(--line); border-left: 3px solid var(--ok-ink); border-radius: 4px; animation: fadeUp 0.3s ease; }
+    .log-item.bad { border-left-color: var(--err-ink); }
+    .log-item .w { font-weight: 700; }
+
+    .left-footer { margin-top: auto; display: flex; gap: 0.6rem; flex-wrap: wrap; }
+    .chip-btn {
+      font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.76rem; font-weight: 600;
+      background: #f2e7cd; border: 1px solid #d4c29d; color: var(--ink-sub);
+      padding: 0.35rem 0.8rem; border-radius: 20px; cursor: pointer; transition: all 0.2s ease;
+    }
+    .chip-btn:hover { background: #e5d7b5; color: var(--ink); }
+
+    /* ===== Menú de modos ===== */
+    .modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+    @media (max-width: 640px) { .modes { grid-template-columns: 1fr; } }
+    .mode-card {
+      text-align: left; cursor: pointer;
+      background: linear-gradient(135deg, #fffdf8 0%, #f6ecd6 100%);
+      border: 1px solid #dcc9a3; border-radius: 12px;
+      padding: 1.15rem 1.2rem;
+      display: flex; flex-direction: column; gap: 0.45rem;
+      font-family: inherit; color: var(--ink);
+      box-shadow: 0 2px 8px rgba(80,60,40,0.08), inset 0 0 0 4px #fffdf8, inset 0 0 0 5px rgba(196,173,130,0.4);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      animation: fadeUp 0.45s ease both;
+      position: relative; overflow: hidden;
+    }
+    .mode-card:nth-child(2) { animation-delay: 0.07s; }
+    .mode-card:nth-child(3) { animation-delay: 0.14s; }
+    .mode-card:nth-child(4) { animation-delay: 0.21s; }
+    .mode-card:nth-child(5) { animation-delay: 0.28s; }
+    .mode-card:hover { transform: translateY(-4px) rotate(-0.4deg); box-shadow: 0 12px 24px rgba(80,60,40,0.18), inset 0 0 0 4px #fffdf8, inset 0 0 0 5px rgba(189,160,107,0.75); }
+    .mode-card.wide { grid-column: 1 / -1; background: linear-gradient(135deg, #8a1e14 0%, #5e120b 100%); color: #fcefd6; border-color: #50120b; box-shadow: 0 6px 16px rgba(94,18,11,0.35), inset 0 0 0 4px rgba(255,255,255,0.04), inset 0 0 0 5px rgba(212,163,75,0.5); }
+    .mode-card.wide .mode-desc { color: #f0d9b5; }
+    .mode-card.wide .mode-name { color: #fcefd6; }
+    .mode-card.wide .mode-tag { background: rgba(212,163,75,0.2); border-color: rgba(212,163,75,0.55); color: #f5d79a; }
+    .mode-icon { font-size: 2rem; line-height: 1; }
+    .mode-name { font-family: 'Cinzel', serif; font-size: 1.12rem; font-weight: 700; color: var(--ribbon-red); letter-spacing: 0.03em; }
+    .mode-desc { font-size: 0.95rem; color: var(--ink-muted); line-height: 1.4; }
+    .mode-tag { align-self: flex-start; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; background: #f1e6cd; border: 1px solid #ddcca6; color: var(--gold-tag); padding: 0.15rem 0.55rem; border-radius: 3px; }
+
+    /* ===== Escenario de juego ===== */
+    .stage { flex: 1; display: flex; flex-direction: column; gap: 1.2rem; }
+    .stage-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    .q-counter { font-family: 'Cinzel', serif; font-weight: 700; color: var(--ink-sub); font-size: 0.95rem; letter-spacing: 0.05em; }
+    .combo {
+      font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.76rem; font-weight: 700;
+      padding: 0.25rem 0.7rem; border-radius: 20px;
+      background: #fef7e6; border: 1px solid #ebd39f; color: var(--gold-tag);
+      opacity: 0; transform: scale(0.8); transition: all 0.25s ease;
+    }
+    .combo.show { opacity: 1; transform: scale(1); }
+    .timer { height: 8px; background: #efe4cb; border-radius: 6px; overflow: hidden; border: 1px solid #ddcca6; }
+    .timer-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #1f5e3b, #c0902f); border-radius: 6px; transform-origin: left; }
+    .timer-fill.low { background: linear-gradient(90deg, #991b1b, #c2392b); }
+
+    .question-card {
+      background: #fffdfa; border: 1px solid #ded0b4; border-radius: 10px;
+      padding: 2rem 1.6rem; text-align: center;
+      box-shadow: inset 1px 2px 5px rgba(80,60,40,0.05);
+      display: flex; flex-direction: column; gap: 1.1rem; align-items: center;
+      animation: pageTurn 0.45s cubic-bezier(.2,.8,.2,1);
+      position: relative;
+    }
+    @keyframes pageTurn {
+      from { opacity: 0; transform: perspective(900px) rotateY(-14deg) translateX(20px); }
+      to { opacity: 1; transform: none; }
+    }
+    .q-prompt { font-family: 'Cinzel', serif; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold-tag); }
+    .q-main { font-size: 2.3rem; font-weight: 700; color: var(--ink); line-height: 1.3; }
+    .q-main.sentence { font-size: 1.65rem; font-weight: 600; }
+    .gap {
+      display: inline-block; min-width: 1.4em; padding: 0 0.2em;
+      border-bottom: 3px solid var(--ribbon-red); color: var(--ribbon-red);
+      animation: blink 1.2s ease-in-out infinite;
+    }
+    .gap.filled { animation: none; color: var(--ok-ink); border-color: var(--ok-ink); }
+    .gap.filled.bad { color: var(--err-ink); border-color: var(--err-ink); }
+    @keyframes blink { 50% { opacity: 0.4; } }
+
+    .options { display: flex; flex-wrap: wrap; gap: 0.8rem; justify-content: center; width: 100%; }
+    .opt {
+      position: relative;
+      min-width: 150px;
+      font-family: 'Alegreya', Georgia, serif; font-size: 1.35rem; font-weight: 600;
+      padding: 0.8rem 1.4rem 0.8rem 2.2rem;
+      background: linear-gradient(180deg, #fffdf8 0%, #f4ead3 100%);
+      border: 1.5px solid #d4c29d; border-radius: 10px; color: var(--ink);
+      cursor: pointer; transition: all 0.18s ease;
+      box-shadow: 0 3px 0 #cdb990;
+    }
+    .opt .key {
+      position: absolute; left: 0.65rem; top: 50%; transform: translateY(-50%);
+      font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.62rem; font-weight: 700;
+      width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center;
+      background: #efe2c3; color: var(--ink-muted);
+    }
+    .opt:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 5px 0 #cdb990; border-color: #bda06b; }
+    .opt:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #cdb990; }
+    .opt:disabled { cursor: default; }
+    .opt.correct { background: linear-gradient(180deg, #e9f6ee 0%, #cfe9d9 100%); border-color: #2f7a50; color: var(--ok-ink); box-shadow: 0 3px 0 #2f7a50; animation: pop 0.35s ease; }
+    .opt.wrong { background: linear-gradient(180deg, #fdeceb 0%, #f6cfca 100%); border-color: #b3362b; color: var(--err-ink); box-shadow: 0 3px 0 #b3362b; animation: shake 0.45s ease; }
+    .opt.dim { opacity: 0.45; }
+    @keyframes pop { 50% { transform: scale(1.08); } }
+
+    /* Modo tilde: fichas de letras */
+    .tiles { display: flex; gap: 0.4rem; justify-content: center; flex-wrap: wrap; }
+    .tile {
+      width: 52px; height: 62px;
+      font-family: 'Alegreya', Georgia, serif; font-size: 1.9rem; font-weight: 700;
+      display: grid; place-items: center;
+      background: linear-gradient(180deg, #fffdf8 0%, #efe3c6 100%);
+      border: 1.5px solid #d4c29d; border-radius: 8px; color: var(--ink);
+      box-shadow: 0 3px 0 #cdb990;
+      transition: all 0.18s ease;
+    }
+    button.tile { cursor: pointer; }
+    button.tile:hover:not(:disabled) { transform: translateY(-4px); border-color: var(--ribbon-red); box-shadow: 0 7px 0 #cdb990; }
+    .tile.cons { background: #f5eedd; color: #a6927a; box-shadow: none; }
+    .tile.correct { background: #d8eee1; border-color: #2f7a50; color: var(--ok-ink); animation: pop 0.4s ease; }
+    .tile.wrong { background: #f8d8d3; border-color: #b3362b; color: var(--err-ink); animation: shake 0.45s ease; }
+    @media (max-width: 640px) { .tile { width: 38px; height: 48px; font-size: 1.4rem; } .q-main { font-size: 1.8rem; } }
+    .no-tilde-btn { margin-top: 0.4rem; }
+
+    /* Retroalimentación */
+    .feedback {
+      display: none;
+      border-radius: 10px; padding: 1rem 1.2rem;
+      align-items: center; gap: 1rem;
+      animation: fadeUp 0.3s ease;
+    }
+    .feedback.show { display: flex; }
+    .feedback.ok { background: #eaf5ee; border: 1px solid #abd2b9; }
+    .feedback.bad { background: #fbecea; border: 1px solid #f2bdb5; }
+    .fb-icon { font-size: 2rem; }
+    .fb-body { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
+    .fb-title { font-family: 'Cinzel', serif; font-weight: 700; font-size: 1.05rem; }
+    .feedback.ok .fb-title { color: var(--ok-ink); }
+    .feedback.bad .fb-title { color: var(--err-ink); }
+    .fb-tip { font-size: 0.98rem; color: var(--ink-sub); line-height: 1.4; }
+
+    .btn-main {
+      background: linear-gradient(135deg, var(--ribbon-red) 0%, #681710 100%);
+      color: #fcefd6; border: 1px solid #50120b; border-radius: 25px;
+      padding: 0.75rem 1.6rem;
+      font-family: 'Cinzel', serif; font-size: 0.9rem; font-weight: 700; letter-spacing: 0.05em;
+      cursor: pointer; white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(104,23,16,0.35); transition: all 0.2s ease;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;
+    }
+    .btn-main:hover { background: linear-gradient(135deg, #a3271c 0%, #59130b 100%); transform: translateY(-1px); }
+    .btn-ghost {
+      background: #fffdfa; color: var(--ink-sub); border: 1px solid #d4c29d; border-radius: 25px;
+      padding: 0.75rem 1.5rem; font-family: 'Cinzel', serif; font-size: 0.88rem; font-weight: 700;
+      cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;
+    }
+    .btn-ghost:hover { background: #f2e7cd; color: var(--ink); }
+
+    /* Resultados */
+    .results { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1rem; text-align: center; animation: fadeUp 0.5s ease; }
+    .wax-seal {
+      width: 130px; height: 130px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: radial-gradient(circle at 35% 30%, #c2392b 0%, #8a1e14 55%, #5e120b 100%);
+      box-shadow: 0 8px 20px rgba(94,18,11,0.45), inset 0 -5px 10px rgba(0,0,0,0.3), inset 0 5px 8px rgba(255,255,255,0.2);
+      color: #fcefd6; font-family: 'Cinzel', serif;
+      animation: stamp 0.6s cubic-bezier(.34,1.56,.64,1);
+      position: relative;
+    }
+    .wax-seal::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; border: 2px dashed rgba(252,239,214,0.35); }
+    .wax-seal .big { font-size: 2.4rem; font-weight: 800; line-height: 1; }
+    .wax-seal .small { font-size: 0.62rem; letter-spacing: 0.15em; text-transform: uppercase; }
+    @keyframes stamp { from { transform: scale(2.2) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
+    .stars { font-size: 2.1rem; letter-spacing: 0.3rem; }
+    .stars span { display: inline-block; animation: pop 0.5s ease both; }
+    .stars span:nth-child(2) { animation-delay: 0.15s; }
+    .stars span:nth-child(3) { animation-delay: 0.3s; }
+    .stars .off { filter: grayscale(1); opacity: 0.25; }
+    .rank { font-family: 'Cinzel', serif; font-size: 1.6rem; font-weight: 700; color: var(--ribbon-red); }
+    .rank-desc { font-size: 1.05rem; color: var(--ink-muted); font-style: italic; max-width: 460px; }
+    .stats-row { display: flex; gap: 0.8rem; flex-wrap: wrap; justify-content: center; }
+    .stat { background: #fffdfa; border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 1.1rem; min-width: 110px; }
+    .stat b { display: block; font-family: 'Cinzel', serif; font-size: 1.35rem; color: var(--ink); }
+    .stat span { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); }
+    .new-record { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 0.8rem; color: var(--gold-tag); background: #fef7e6; border: 1px solid #ebd39f; padding: 0.3rem 0.9rem; border-radius: 20px; animation: pop 0.6s ease 0.4s both; }
+    .actions { display: flex; gap: 0.8rem; flex-wrap: wrap; justify-content: center; }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    /* Confeti de tinta */
+    .confetti { position: fixed; pointer-events: none; z-index: 999; width: 9px; height: 14px; border-radius: 2px; animation: fall 1.1s ease-out forwards; }
+    @keyframes fall {
+      0% { transform: translate(0,0) rotate(0); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+    }
+    .floater { position: fixed; z-index: 999; pointer-events: none; font-family: 'Cinzel', serif; font-weight: 800; font-size: 1.4rem; color: var(--ok-ink); text-shadow: 0 1px 0 #fff; animation: floatUp 1s ease-out forwards; }
+    @keyframes floatUp { to { transform: translateY(-60px); opacity: 0; } }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="book-wrapper">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div>
+    <div class="corner corner-br"></div>
+    <div class="book-ribbon"></div>
+
+    <div class="book-block">
+      <div class="page-edges-left"></div>
+
+      <div class="open-book-pages">
+        <div class="book-spine-crease"></div>
+
+        <!-- ================= PÁGINA IZQUIERDA ================= -->
+        <div class="page-left">
+          <a href="/" class="back-link link-inicio">← Volver al códice</a>
+
+          <header>
+            <div class="brand-title">Juegos Dinámicos</div>
+            <p class="brand-subtitle">Ejercicios de ortografía para manos de escribano</p>
+          </header>
+
+          <!-- Vista menú -->
+          <div id="leftMenu" style="display:flex; flex-direction:column; gap:1.2rem;">
+            <p class="intro-text">Elige un juego de la derecha y <strong>pon a prueba tu ortografía</strong>. ¡Diviértete aprendiendo!</p>
+            <ul class="rules-list">
+              <li><span>⏳</span><span>Tienes <b>15 segundos</b> por pregunta; responder rápido da puntos extra.</span></li>
+              <li><span>🖋️</span><span>Cuentas con <b>3 plumas</b>. Cada error o tiempo agotado gasta una.</span></li>
+              <li><span>🔥</span><span>Encadena aciertos para subir el <b>multiplicador</b> (hasta ×3).</span></li>
+              <li><span>⌨️</span><span>Usa las teclas <b>1–4</b> para responder y <b>Enter</b> para seguir.</span></li>
+            </ul>
+            <div style="display:flex; flex-direction:column; gap:0.6rem;">
+              <div class="folio-title"><span>🏆 Mejores marcas</span></div>
+              <div id="records" class="records"></div>
+            </div>
+          </div>
+
+          <!-- Vista juego -->
+          <div id="leftGame" class="hidden" style="display:flex; flex-direction:column; gap:1.2rem;">
+            <div class="hud">
+              <div class="hud-box"><span class="hud-label">Puntos</span><span id="hudScore" class="hud-value red">0</span></div>
+              <div class="hud-box"><span class="hud-label">Plumas</span><span id="hudLives" class="hud-value lives"></span></div>
+              <div class="hud-box"><span class="hud-label">Racha</span><span id="hudStreak" class="hud-value">0</span></div>
+              <div class="hud-box"><span class="hud-label">Multiplicador</span><span id="hudMult" class="hud-value">×1</span></div>
+            </div>
+            <div class="progress-wrap">
+              <div class="folio-title"><span id="modeLabel">Progreso</span></div>
+              <div id="dots" class="progress-dots"></div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:0.6rem;">
+              <div class="folio-title"><span>📜 Bitácora del copista</span></div>
+              <div id="log" class="log"><p style="color:var(--ink-muted); font-style:italic; font-size:0.95rem;">Aquí quedarán anotadas tus respuestas.</p></div>
+            </div>
+          </div>
+
+          <div class="left-footer">
+            <button id="btnSound" class="chip-btn" onclick="toggleSound()">🔊 Sonido: sí</button>
+            <button id="btnQuit" class="chip-btn hidden" onclick="showMenu()">✕ Abandonar partida</button>
+          </div>
+        </div>
+
+        <!-- ================= PÁGINA DERECHA ================= -->
+        <div class="page-right">
+          <!-- Menú de modos -->
+          <div id="viewMenu" style="display:flex; flex-direction:column; gap:1rem;">
+            <div class="folio-title"><span>🎲 Elige tu ejercicio</span></div>
+            <div class="modes">
+              <button class="mode-card" onclick="startGame('duelo')">
+                <span class="mode-icon">⚔️</span>
+                <span class="mode-name">Duelo de Palabras</span>
+                <span class="mode-desc">Tres versiones, solo una está bien escrita. ¿Cuál es?</span>
+                <span class="mode-tag">10 rondas</span>
+              </button>
+              <button class="mode-card" onclick="startGame('tilde')">
+                <span class="mode-icon">✒️</span>
+                <span class="mode-name">Rescata la Tilde</span>
+                <span class="mode-desc">Toca la vocal que lleva acento… o descubre si no lleva.</span>
+                <span class="mode-tag">10 rondas</span>
+              </button>
+              <button class="mode-card" onclick="startGame('letra')">
+                <span class="mode-icon">🧩</span>
+                <span class="mode-name">La Letra Perdida</span>
+                <span class="mode-desc">B o V, G o J, C, S o Z, H o nada… completa la palabra.</span>
+                <span class="mode-tag">10 rondas</span>
+              </button>
+              <button class="mode-card" onclick="startGame('contexto')">
+                <span class="mode-icon">🔍</span>
+                <span class="mode-name">Gemelas Traviesas</span>
+                <span class="mode-desc">Haber o a ver, hay o ahí, tubo o tuvo: elige según la frase.</span>
+                <span class="mode-tag">10 rondas</span>
+              </button>
+              <button class="mode-card wide" onclick="startGame('maraton')">
+                <span class="mode-icon">🏛️</span>
+                <span class="mode-name">Maratón del Académico</span>
+                <span class="mode-desc">Todos los ejercicios mezclados, sin límite de rondas. Juegas hasta quedarte sin plumas.</span>
+                <span class="mode-tag">Modo infinito</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Escenario de juego -->
+          <div id="viewGame" class="stage hidden">
+            <div class="stage-top">
+              <span id="qCounter" class="q-counter">Pregunta 1 de 10</span>
+              <span id="combo" class="combo">🔥 ¡Racha ×2!</span>
+            </div>
+            <div class="timer"><div id="timerFill" class="timer-fill"></div></div>
+            <div id="qCard" class="question-card"></div>
+            <div id="feedback" class="feedback">
+              <span id="fbIcon" class="fb-icon">✔</span>
+              <div class="fb-body">
+                <span id="fbTitle" class="fb-title"></span>
+                <span id="fbTip" class="fb-tip"></span>
+              </div>
+              <button class="btn-main" onclick="nextQuestion()">Siguiente ➔</button>
+            </div>
+          </div>
+
+          <!-- Resultados -->
+          <div id="viewResults" class="results hidden"></div>
+        </div>
+      </div>
+
+      <div class="page-edges-right"></div>
+    </div>
+  </div>
+
+  <script>
+    // =====================================================================
+    // BANCO DE EJERCICIOS
+    // =====================================================================
+
+    // Duelo: [correcta, incorrecta, incorrecta, consejo]
+    const DUELO = [
+      ["exhausto", "exausto", "exhaústo", "Exhausto lleva h intercalada."],
+      ["hipopótamo", "hipopotamo", "ipopótamo", "Esdrújula y con h inicial (del griego hippos, caballo)."],
+      ["vergüenza", "verguenza", "bergüenza", "La diéresis (ü) hace que la u suene en güe, güi."],
+      ["ambulancia", "anbulancia", "ambulansia", "Antes de b y p siempre se escribe m."],
+      ["excepción", "exepción", "excepsión", "Excepción lleva xc, como excelente."],
+      ["adolescente", "adolecente", "adolesente", "Adolescente lleva sc."],
+      ["extranjero", "estranjero", "extrangero", "Extra- con x; las terminadas en -jero van con j."],
+      ["cohete", "coete", "cohéte", "Cohete lleva h intercalada y no lleva tilde."],
+      ["jirafa", "girafa", "jiráfa", "Jirafa se escribe con j."],
+      ["bisabuelo", "visabuelo", "bisabuélo", "El prefijo bis- (dos veces) va con b."],
+      ["desarrollo", "desarroyo", "dezarrollo", "Desarrollo: con s y ll."],
+      ["espontáneo", "expontáneo", "espontanio", "Espontáneo empieza con es-, no con ex-."],
+      ["murciélago", "murcielago", "murciélajo", "Es esdrújula: siempre lleva tilde."],
+      ["inyección", "inyeción", "injección", "Inyección lleva cc."],
+      ["bilingüe", "bilingue", "vilingüe", "Bi- (dos) va con b, y güe necesita diéresis."],
+      ["ojalá", "ojala", "hojalá", "Aguda terminada en vocal: lleva tilde."],
+      ["examen", "exámen", "ecsamen", "Llana terminada en n: no lleva tilde."],
+      ["joven", "jóven", "joben", "Llana terminada en n: no lleva tilde."],
+      ["cónyuge", "cónyugue", "cónyujue", "Se escribe cónyuge, sin u después de la g."],
+      ["subrayar", "subrallar", "suvrayar", "Subrayar viene de raya: con y."],
+      ["exuberante", "exhuberante", "exuverante", "Exuberante no lleva h."],
+      ["ahorrar", "ahorar", "aorrar", "Ahorrar lleva h y doble r."],
+      ["también", "tambien", "tanbién", "Aguda terminada en n, y m antes de b."],
+      ["proteger", "protejer", "protegér", "Los verbos en -ger y -gir van con g (excepto tejer y crujir)."],
+      ["dirigir", "dirijir", "derigir", "Los verbos en -gir se escriben con g."],
+      ["construir", "construhir", "costruir", "Construir: sin h y con ns."],
+      ["enviar", "embiar", "enbiar", "Después de n se escribe v."],
+      ["caballo", "cavallo", "cabayo", "Caballo: con b y ll."],
+      ["veintiséis", "veintiseis", "beintiséis", "Aguda terminada en s: lleva tilde."],
+      ["iglesia", "yglesia", "iglecia", "Iglesia: con i latina y s."]
+    ];
+
+    // Tilde: [palabra correcta, consejo]
+    const TILDE = [
+      ["árbol", "Llana terminada en consonante que no es n ni s: lleva tilde."],
+      ["canción", "Aguda terminada en n: lleva tilde."],
+      ["lápiz", "Llana terminada en z: lleva tilde."],
+      ["examen", "Llana terminada en n: no lleva tilde."],
+      ["murciélago", "Esdrújula: todas llevan tilde."],
+      ["teléfono", "Esdrújula: todas llevan tilde."],
+      ["joven", "Llana terminada en n: no lleva tilde."],
+      ["fácil", "Llana terminada en l: lleva tilde."],
+      ["corazón", "Aguda terminada en n: lleva tilde."],
+      ["sábado", "Esdrújula: todas llevan tilde."],
+      ["música", "Esdrújula: todas llevan tilde."],
+      ["pájaro", "Esdrújula: todas llevan tilde."],
+      ["césped", "Llana terminada en d: lleva tilde."],
+      ["raíz", "Hiato: la í tónica junto a otra vocal se acentúa."],
+      ["maíz", "Hiato: la í tónica junto a otra vocal se acentúa."],
+      ["día", "Hiato: la í tónica junto a otra vocal se acentúa."],
+      ["reloj", "Aguda terminada en j: no lleva tilde."],
+      ["camión", "Aguda terminada en n: lleva tilde."],
+      ["héroe", "Esdrújula (hé-ro-e): lleva tilde."],
+      ["exámenes", "Esdrújula: todas llevan tilde."],
+      ["volumen", "Llana terminada en n: no lleva tilde."],
+      ["carácter", "Llana terminada en r: lleva tilde."],
+      ["huésped", "Llana terminada en d: lleva tilde."],
+      ["crisis", "Llana terminada en s: no lleva tilde."],
+      ["ratón", "Aguda terminada en n: lleva tilde."],
+      ["azúcar", "Llana terminada en r: lleva tilde."],
+      ["ángel", "Llana terminada en l: lleva tilde."],
+      ["origen", "Llana terminada en n: no lleva tilde."],
+      ["imagen", "Llana terminada en n: no lleva tilde."],
+      ["jamás", "Aguda terminada en s: lleva tilde."],
+      ["feliz", "Aguda terminada en z: no lleva tilde."],
+      ["papel", "Aguda terminada en l: no lleva tilde."]
+    ];
+
+    // Letra perdida: [palabra con _, respuesta, opciones, consejo]  ("" = sin letra)
+    const LETRA = [
+      ["a_uela", "b", ["b", "v"], "Abuela y abuelo se escriben con b."],
+      ["ca_allo", "b", ["b", "v"], "Caballo se escribe con b."],
+      ["nue_e", "v", ["b", "v"], "Nueve, nuevo y nueva van con v."],
+      ["a_ión", "v", ["b", "v"], "Avión viene del latín avis (ave): con v."],
+      ["pre_unta", "g", ["g", "j"], "Pregunta se escribe con g."],
+      ["via_e", "j", ["g", "j"], "Las palabras terminadas en -aje llevan j."],
+      ["_irasol", "g", ["g", "j"], "Girasol: gira + sol, con g."],
+      ["de_ar", "j", ["g", "j"], "Dejar se escribe con j."],
+      ["cora_ón", "z", ["s", "z", "c"], "Corazón se escribe con z."],
+      ["cami_eta", "s", ["s", "z", "c"], "Camiseta viene de camisa: con s."],
+      ["pe_es", "c", ["s", "z", "c"], "Pez → peces: la z cambia a c antes de e."],
+      ["lu_", "z", ["s", "z"], "Luz se escribe con z (plural: luces)."],
+      ["a_ul", "z", ["s", "z"], "Azul se escribe con z."],
+      ["co_ina", "c", ["s", "c"], "Cocina se escribe con c."],
+      ["_ermano", "h", ["h", ""], "Hermano lleva h inicial."],
+      ["_ormiga", "h", ["h", ""], "Hormiga lleva h inicial."],
+      ["zana_oria", "h", ["h", ""], "Zanahoria tiene h intercalada."],
+      ["bú_o", "h", ["h", ""], "Búho lleva h intercalada."],
+      ["_ueso", "h", ["h", ""], "Las palabras que empiezan con hue- llevan h."],
+      ["_ombligo", "", ["h", ""], "Ombligo se escribe sin h."],
+      ["_elado", "h", ["h", ""], "Helado viene de hielo: con h."],
+      ["ga_ina", "ll", ["ll", "y"], "Gallina se escribe con ll."],
+      ["pla_a", "y", ["ll", "y"], "Playa se escribe con y."],
+      ["cuchi_o", "ll", ["ll", "y"], "Las terminaciones -illo e -illa van con ll."],
+      ["_uvia", "ll", ["ll", "y"], "Lluvia y llover se escriben con ll."],
+      ["e_amen", "x", ["x", "s"], "Examen se escribe con x."],
+      ["e_cuela", "s", ["x", "s"], "Escuela se escribe con s."],
+      ["e_plicar", "x", ["x", "s"], "Explicar lleva el prefijo ex-."]
+    ];
+
+    // Gemelas (contexto): [frase con ___, respuesta, opciones, consejo]
+    const CONTEXTO = [
+      ["Vamos ___ qué pasa mañana.", "a ver", ["a ver", "haber"], "'A ver' significa 'vamos a mirar'. 'Haber' es un verbo."],
+      ["Debe ___ un error en la cuenta.", "haber", ["haber", "a ver"], "'Haber' es el verbo: debe existir un error."],
+      ["La tarea ya está ___.", "hecha", ["hecha", "echa"], "'Hecho/hecha' viene de hacer, con h."],
+      ["No ___ basura en la calle.", "eches", ["eches", "heches"], "'Echar' (tirar) se escribe sin h."],
+      ["¿___ está tu casa?", "Dónde", ["Dónde", "Donde"], "En preguntas, 'dónde' lleva tilde."],
+      ["Dejé las llaves ___, junto a la puerta.", "ahí", ["ahí", "hay", "ay"], "'Ahí' indica un lugar."],
+      ["___ muchas personas en la fila.", "Hay", ["Hay", "Ahí", "Ay"], "'Hay' es del verbo haber (existir)."],
+      ["Espero que ___ pastel en la fiesta.", "haya", ["haya", "halla"], "'Haya' viene del verbo haber."],
+      ["Ella siempre ___ las cosas que pierdo.", "halla", ["halla", "haya"], "'Halla' viene de hallar (encontrar)."],
+      ["¿Por ___ no viniste ayer?", "qué", ["qué", "que"], "En preguntas se escribe '¿por qué?', separado y con tilde."],
+      ["No vine ___ estaba enfermo.", "porque", ["porque", "por qué", "porqué"], "'Porque' (junto y sin tilde) introduce una causa."],
+      ["___ es mi hermano mayor.", "Él", ["Él", "El"], "'Él' (pronombre) lleva tilde; 'el' (artículo) no."],
+      ["Me gusta el ___ de limón.", "té", ["té", "te"], "'Té' (la bebida) lleva tilde diacrítica."],
+      ["Quiero un poco ___ de café.", "más", ["más", "mas"], "'Más' de cantidad lleva tilde."],
+      ["El ___ del agua se rompió.", "tubo", ["tubo", "tuvo"], "'Tubo' es el objeto; 'tuvo' viene de tener."],
+      ["Ayer mi papá ___ que trabajar.", "tuvo", ["tuvo", "tubo"], "'Tuvo' viene del verbo tener."],
+      ["Espera a que el agua ___ para el café.", "hierva", ["hierva", "hierba"], "'Hierva' viene de hervir; 'hierba' es la planta."],
+      ["Mañana vamos a ___ por el jefe de grupo.", "votar", ["votar", "botar"], "'Votar' (elegir) va con v; 'botar' es tirar o rebotar."],
+      ["Fueron de ___ al bosque.", "caza", ["caza", "casa"], "'Caza' es la acción de cazar."],
+      ["Mi abuela ___ un pastel delicioso.", "hizo", ["hizo", "izo"], "'Hizo' viene de hacer: con h."],
+      ["Tú ___ tienes razón.", "sí", ["sí", "si"], "'Sí' de afirmación lleva tilde; 'si' condicional no."]
+    ];
+
+    const MODOS = {
+      duelo:    { nombre: "Duelo de Palabras", icono: "⚔️" },
+      tilde:    { nombre: "Rescata la Tilde",  icono: "✒️" },
+      letra:    { nombre: "La Letra Perdida",  icono: "🧩" },
+      contexto: { nombre: "Gemelas Traviesas", icono: "🔍" },
+      maraton:  { nombre: "Maratón del Académico", icono: "🏛️" }
+    };
+
+    const RONDAS = 10, TIEMPO = 15, VIDAS = 3;
+
+    // =====================================================================
+    // UTILIDADES
+    // =====================================================================
+    const $ = id => document.getElementById(id);
+    const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const quitarTilde = w => w.normalize("NFD").replace(/́/g, "").normalize("NFC");
+    const VOCALES = "aeiouAEIOU";
+
+    function leerRecord(modo) { try { return parseInt(localStorage.getItem("copista_" + modo) || "0", 10) || 0; } catch (e) { return 0; } }
+    function guardarRecord(modo, pts) { try { localStorage.setItem("copista_" + modo, String(pts)); } catch (e) {} }
+
+    // Sonidos suaves generados con Web Audio
+    let sonido = true, audioCtx = null;
+    function tono(freqs, dur = 0.12, tipo = "sine", vol = 0.08) {
+      if (!sonido) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        freqs.forEach((f, i) => {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = tipo; o.frequency.value = f;
+          const t = audioCtx.currentTime + i * dur;
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.6);
+          o.connect(g).connect(audioCtx.destination);
+          o.start(t); o.stop(t + dur * 1.7);
+        });
+      } catch (e) {}
+    }
+    const sAcierto = () => tono([660, 880], 0.09, "triangle");
+    const sError   = () => tono([220, 165], 0.14, "sawtooth", 0.05);
+    const sFin     = () => tono([523, 659, 784, 1046], 0.12, "triangle");
+    function toggleSound() { sonido = !sonido; $("btnSound").textContent = sonido ? "🔊 Sonido: sí" : "🔈 Sonido: no"; }
+
+    function confeti(x, y) {
+      const colores = ["#d4a34b", "#881e14", "#1f5e3b", "#c2392b", "#f5d79a"];
+      for (let i = 0; i < 22; i++) {
+        const c = document.createElement("div");
+        c.className = "confetti";
+        c.style.left = x + "px"; c.style.top = y + "px";
+        c.style.background = colores[i % colores.length];
+        c.style.setProperty("--dx", (Math.random() * 260 - 130) + "px");
+        c.style.setProperty("--dy", (Math.random() * 200 - 160) + "px");
+        c.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+        document.body.appendChild(c);
+        setTimeout(() => c.remove(), 1200);
+      }
+    }
+    function flotante(x, y, txt) {
+      const f = document.createElement("div");
+      f.className = "floater"; f.textContent = txt;
+      f.style.left = (x - 20) + "px"; f.style.top = (y - 30) + "px";
+      document.body.appendChild(f);
+      setTimeout(() => f.remove(), 1000);
+    }
+
+    // =====================================================================
+    // CONSTRUCCIÓN DE PREGUNTAS
+    // =====================================================================
+    function crearPregunta(tipo, item) {
+      if (tipo === "duelo") {
+        return { tipo, prompt: "¿Cuál está bien escrita?", opciones: shuffle(item.slice(0, 3)), respuesta: item[0], tip: item[3], palabra: item[0] };
+      }
+      if (tipo === "tilde") {
+        const palabra = item[0].normalize("NFC"), base = quitarTilde(palabra);
+        let idx = -1;
+        for (let i = 0; i < palabra.length; i++) if (palabra[i] !== base[i]) { idx = i; break; }
+        return { tipo, prompt: "Toca la vocal que lleva tilde", palabra, base, idx, tip: item[1] };
+      }
+      if (tipo === "letra") {
+        return { tipo, prompt: "Completa la letra perdida", patron: item[0], respuesta: item[1], opciones: shuffle(item[2]), tip: item[3], palabra: item[0].replace("_", item[1]) };
+      }
+      return { tipo, prompt: "Elige la palabra correcta", frase: item[0], respuesta: item[1], opciones: shuffle(item[2]), tip: item[3], palabra: item[0].replace("___", item[1]), correcta: item[1] };
+    }
+
+    function generarMazo(modo) {
+      const bancos = { duelo: DUELO, tilde: TILDE, letra: LETRA, contexto: CONTEXTO };
+      if (modo !== "maraton") return shuffle(bancos[modo]).slice(0, RONDAS).map(it => crearPregunta(modo, it));
+      let todo = [];
+      for (const t in bancos) todo = todo.concat(bancos[t].map(it => [t, it]));
+      return shuffle(todo).map(([t, it]) => crearPregunta(t, it));
+    }
+
+    // =====================================================================
+    // ESTADO DEL JUEGO
+    // =====================================================================
+    let S = {};
+    let timerId = null;
+
+    function startGame(modo) {
+      S = { modo, mazo: generarMazo(modo), i: 0, puntos: 0, vidas: VIDAS, racha: 0, mejorRacha: 0, aciertos: 0, respondidas: 0, bloqueado: false, restante: TIEMPO };
+      $("viewMenu").classList.add("hidden");
+      $("viewResults").classList.add("hidden");
+      $("viewGame").classList.remove("hidden");
+      $("leftMenu").classList.add("hidden");
+      $("leftGame").classList.remove("hidden");
+      $("btnQuit").classList.remove("hidden");
+      $("modeLabel").textContent = MODOS[modo].icono + " " + MODOS[modo].nombre;
+      $("log").innerHTML = '<p style="color:var(--ink-muted); font-style:italic; font-size:0.95rem;">Aquí quedarán anotadas tus respuestas.</p>';
+      construirPuntos();
+      actualizarHUD();
+      mostrarPregunta();
+    }
+
+    function construirPuntos() {
+      const d = $("dots"); d.innerHTML = "";
+      if (S.modo === "maraton") { d.innerHTML = '<span style="font-size:0.95rem; color:var(--ink-muted); font-style:italic;">Modo infinito: aguanta todo lo que puedas.</span>'; return; }
+      for (let k = 0; k < S.mazo.length; k++) { const s = document.createElement("span"); s.className = "dot"; s.id = "dot" + k; d.appendChild(s); }
+    }
+
+    function multiplicador() { return Math.min(3, 1 + Math.floor(S.racha / 3) * 0.5); }
+
+    function actualizarHUD() {
+      $("hudScore").textContent = S.puntos;
+      $("hudStreak").textContent = S.racha;
+      $("hudMult").textContent = "×" + multiplicador();
+      let v = "";
+      for (let k = 0; k < VIDAS; k++) v += `<span class="${k < S.vidas ? "" : "lost"}" id="life${k}">🖋️</span>`;
+      $("hudLives").innerHTML = v;
+      const c = $("combo");
+      if (multiplicador() > 1) { c.textContent = `🔥 ¡Racha de ${S.racha}! ×${multiplicador()}`; c.classList.add("show"); }
+      else c.classList.remove("show");
+    }
+
+    function mostrarPregunta() {
+      const q = S.mazo[S.i];
+      S.bloqueado = false;
+      $("feedback").className = "feedback";
+      $("qCounter").textContent = S.modo === "maraton" ? `Pregunta ${S.i + 1}` : `Pregunta ${S.i + 1} de ${S.mazo.length}`;
+      document.querySelectorAll(".dot").forEach(d => d.classList.remove("now"));
+      const dot = $("dot" + S.i); if (dot) dot.classList.add("now");
+
+      const card = $("qCard");
+      card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
+      let html = `<span class="q-prompt">${q.prompt}</span>`;
+
+      if (q.tipo === "duelo") {
+        html += `<div class="options">` + q.opciones.map((o, k) => `<button class="opt" data-val="${o}" onclick="responder(this)"><span class="key">${k + 1}</span>${o}</button>`).join("") + `</div>`;
+      } else if (q.tipo === "tilde") {
+        html += `<div class="tiles">` + [...q.base].map((ch, k) =>
+          VOCALES.includes(ch)
+            ? `<button class="tile" data-idx="${k}" onclick="responderTilde(this)">${ch}</button>`
+            : `<span class="tile cons">${ch}</span>`
+        ).join("") + `</div>`;
+        html += `<button class="btn-ghost no-tilde-btn" data-idx="-1" onclick="responderTilde(this)"><span class="key" style="font-family:'Plus Jakarta Sans';font-size:0.7rem;">0</span> No lleva tilde</button>`;
+      } else if (q.tipo === "letra") {
+        const [a, b] = q.patron.split("_");
+        html += `<div class="q-main">${a}<span class="gap" id="gap">?</span>${b}</div>`;
+        html += `<div class="options">` + q.opciones.map((o, k) => `<button class="opt" data-val="${o}" onclick="responder(this)"><span class="key">${k + 1}</span>${o === "" ? "∅ sin letra" : o}</button>`).join("") + `</div>`;
+      } else {
+        const [a, b] = q.frase.split("___");
+        html += `<div class="q-main sentence">${a}<span class="gap" id="gap">___</span>${b}</div>`;
+        html += `<div class="options">` + q.opciones.map((o, k) => `<button class="opt" data-val="${o}" onclick="responder(this)"><span class="key">${k + 1}</span>${o}</button>`).join("") + `</div>`;
+      }
+      card.innerHTML = html;
+      iniciarTemporizador();
+    }
+
+    function iniciarTemporizador() {
+      clearInterval(timerId);
+      S.restante = TIEMPO;
+      const fill = $("timerFill");
+      fill.classList.remove("low");
+      fill.style.transition = "none"; fill.style.transform = "scaleX(1)";
+      const inicio = performance.now();
+      timerId = setInterval(() => {
+        const t = (performance.now() - inicio) / 1000;
+        S.restante = Math.max(0, TIEMPO - t);
+        fill.style.transform = `scaleX(${S.restante / TIEMPO})`;
+        if (S.restante < 5) fill.classList.add("low");
+        if (S.restante <= 0) { clearInterval(timerId); tiempoAgotado(); }
+      }, 50);
+    }
+
+    function tiempoAgotado() {
+      if (S.bloqueado) return;
+      const q = S.mazo[S.i];
+      S.bloqueado = true;
+      if (q.tipo === "tilde") marcarTilde(null); else marcarOpciones(null);
+      evaluar(false, null, "⏳ ¡Se secó la tinta!");
+    }
+
+    // ---------- Respuestas de opción ----------
+    function responder(btn) {
+      if (S.bloqueado) return;
+      S.bloqueado = true; clearInterval(timerId);
+      const q = S.mazo[S.i];
+      const ok = btn.dataset.val === q.respuesta;
+      marcarOpciones(btn);
+      evaluar(ok, btn);
+    }
+
+    function marcarOpciones(elegido) {
+      const q = S.mazo[S.i];
+      document.querySelectorAll("#qCard .opt").forEach(b => {
+        b.disabled = true;
+        if (b.dataset.val === q.respuesta) b.classList.add("correct");
+        else if (b === elegido) b.classList.add("wrong");
+        else b.classList.add("dim");
+      });
+      const gap = $("gap");
+      if (gap) {
+        gap.textContent = q.respuesta === "" ? "" : q.respuesta;
+        gap.classList.add("filled");
+        if (!elegido || elegido.dataset.val !== q.respuesta) gap.classList.add("bad");
+        if (q.respuesta === "") gap.style.minWidth = "0.3em";
+      }
+    }
+
+    // ---------- Respuestas de tilde ----------
+    function responderTilde(btn) {
+      if (S.bloqueado) return;
+      S.bloqueado = true; clearInterval(timerId);
+      const q = S.mazo[S.i];
+      const ok = parseInt(btn.dataset.idx, 10) === q.idx;
+      marcarTilde(btn);
+      evaluar(ok, btn);
+    }
+
+    function marcarTilde(elegido) {
+      const q = S.mazo[S.i];
+      document.querySelectorAll("#qCard .tile, #qCard .no-tilde-btn").forEach(b => { if (b.tagName === "BUTTON") b.disabled = true; });
+      if (q.idx >= 0) {
+        const t = document.querySelector(`#qCard .tile[data-idx="${q.idx}"]`);
+        t.textContent = q.palabra[q.idx];
+        t.classList.add("correct");
+      } else {
+        const nb = document.querySelector("#qCard .no-tilde-btn");
+        nb.style.background = "#d8eee1"; nb.style.borderColor = "#2f7a50"; nb.style.color = "var(--ok-ink)";
+      }
+      if (elegido && parseInt(elegido.dataset.idx, 10) !== q.idx) {
+        if (elegido.classList.contains("tile")) elegido.classList.add("wrong");
+        else { elegido.style.background = "#f8d8d3"; elegido.style.borderColor = "#b3362b"; elegido.style.color = "var(--err-ink)"; }
+      }
+    }
+
+    // ---------- Evaluación común ----------
+    function evaluar(ok, btn, tituloError) {
+      const q = S.mazo[S.i];
+      S.respondidas++;
+      let ganados = 0;
+      if (ok) {
+        S.racha++; S.aciertos++;
+        S.mejorRacha = Math.max(S.mejorRacha, S.racha);
+        ganados = Math.round((100 + Math.ceil(S.restante) * 5) * multiplicador());
+        S.puntos += ganados;
+        sAcierto();
+        if (btn) {
+          const r = btn.getBoundingClientRect();
+          confeti(r.left + r.width / 2, r.top + r.height / 2);
+          flotante(r.left + r.width / 2, r.top, "+" + ganados);
+        }
+        $("hudScore").classList.remove("bump"); void $("hudScore").offsetWidth; $("hudScore").classList.add("bump");
+      } else {
+        S.racha = 0;
+        S.vidas--;
+        sError();
+        const l = $("life" + S.vidas); if (l) l.classList.add("shake");
+      }
+      setTimeout(actualizarHUD, ok ? 0 : 450);
+
+      const dot = $("dot" + S.i);
+      if (dot) { dot.classList.remove("now"); dot.classList.add(ok ? "ok" : "bad"); dot.textContent = ok ? "✓" : "✗"; }
+
+      // Bitácora
+      const log = $("log");
+      if (S.respondidas === 1) log.innerHTML = "";
+      const li = document.createElement("div");
+      li.className = "log-item" + (ok ? "" : " bad");
+      li.innerHTML = `${ok ? "✔" : "✘"} <span class="w">${q.palabra}</span> — ${ok ? "+" + ganados + " pts" : "pluma perdida"}`;
+      log.prepend(li);
+
+      // Retroalimentación
+      const fb = $("feedback");
+      fb.className = "feedback show " + (ok ? "ok" : "bad");
+      const frasesOk = ["¡Pluma impecable!", "¡Ortografía de académico!", "¡Exacto!", "¡Bien visto, copista!", "¡Así se escribe!"];
+      $("fbIcon").textContent = ok ? "✔️" : "✖️";
+      $("fbTitle").textContent = ok ? frasesOk[Math.floor(Math.random() * frasesOk.length)] : (tituloError || `Era «${q.correcta || q.palabra}»`);
+      $("fbTip").textContent = q.tip;
+      fb.querySelector("button").textContent = (S.vidas <= 0 || (S.modo !== "maraton" && S.i >= S.mazo.length - 1)) ? "Ver resultados ➔" : "Siguiente ➔";
+    }
+
+    function nextQuestion() {
+      if (!S.bloqueado) return;
+      const fin = S.vidas <= 0 || (S.modo !== "maraton" && S.i >= S.mazo.length - 1);
+      if (fin) return mostrarResultados();
+      S.i++;
+      if (S.modo === "maraton" && S.i >= S.mazo.length) { S.mazo = S.mazo.concat(generarMazo("maraton")); }
+      mostrarPregunta();
+    }
+
+    // =====================================================================
+    // RESULTADOS
+    // =====================================================================
+    function mostrarResultados() {
+      clearInterval(timerId);
+      sFin();
+      const precision = S.respondidas ? Math.round(S.aciertos / S.respondidas * 100) : 0;
+      let estrellas, rango, desc;
+      if (S.modo === "maraton") {
+        estrellas = S.aciertos >= 30 ? 3 : S.aciertos >= 15 ? 2 : S.aciertos >= 6 ? 1 : 0;
+      } else {
+        estrellas = S.aciertos >= 9 ? 3 : S.aciertos >= 7 ? 2 : S.aciertos >= 4 ? 1 : 0;
+      }
+      [rango, desc] = [
+        ["Aprendiz de Tintero", "Todo gran escritor comenzó manchándose los dedos. ¡Inténtalo otra vez!"],
+        ["Copista del Scriptorium", "Tu pluma ya distingue bastante bien. Un poco más de práctica y serás escribano."],
+        ["Escribano Real", "Tu ortografía es firme y elegante. Pocos errores se te escapan."],
+        ["Miembro de la Academia", "Pluma impecable. La RAE estaría orgullosa de tus manuscritos."]
+      ][estrellas];
+
+      const anterior = leerRecord(S.modo);
+      const nuevo = S.puntos > anterior;
+      if (nuevo) guardarRecord(S.modo, S.puntos);
+
+      $("viewGame").classList.add("hidden");
+      const r = $("viewResults");
+      r.classList.remove("hidden");
+      r.innerHTML = `
+        <div class="wax-seal"><span class="big">${S.aciertos}</span><span class="small">aciertos</span></div>
+        <div class="stars">${[0,1,2].map(k => `<span class="${k < estrellas ? "" : "off"}">⭐</span>`).join("")}</div>
+        <div class="rank">${rango}</div>
+        <p class="rank-desc">${desc}</p>
+        ${nuevo && S.puntos > 0 ? '<span class="new-record">🏆 ¡Nuevo récord en este ejercicio!</span>' : ""}
+        <div class="stats-row">
+          <div class="stat"><b>${S.puntos}</b><span>Puntos</span></div>
+          <div class="stat"><b>${precision}%</b><span>Precisión</span></div>
+          <div class="stat"><b>${S.mejorRacha}</b><span>Mejor racha</span></div>
+          <div class="stat"><b>${Math.max(anterior, S.puntos)}</b><span>Récord</span></div>
+        </div>
+        <div class="actions">
+          <button class="btn-main" onclick="startGame('${S.modo}')">↻ Jugar de nuevo</button>
+          <button class="btn-ghost" onclick="showMenu()">🎲 Otros ejercicios</button>
+          <a class="btn-ghost link-inicio" href="/" onclick="irInicio(event)">← Volver al códice</a>
+        </div>`;
+      if (estrellas >= 2) {
+        const sello = r.querySelector(".wax-seal").getBoundingClientRect();
+        setTimeout(() => confeti(sello.left + sello.width / 2, sello.top + sello.height / 2), 350);
+      }
+      $("btnQuit").classList.add("hidden");
+    }
+
+    function showMenu() {
+      clearInterval(timerId);
+      $("viewGame").classList.add("hidden");
+      $("viewResults").classList.add("hidden");
+      $("viewMenu").classList.remove("hidden");
+      $("leftGame").classList.add("hidden");
+      $("leftMenu").classList.remove("hidden");
+      $("btnQuit").classList.add("hidden");
+      pintarRecords();
+    }
+
+    function pintarRecords() {
+      $("records").innerHTML = Object.keys(MODOS).map(m =>
+        `<div class="record-row"><span>${MODOS[m].icono} ${MODOS[m].nombre}</span><b>${leerRecord(m)} pts</b></div>`
+      ).join("");
+    }
+
+    // Atajos de teclado
+    document.addEventListener("keydown", e => {
+      if ($("viewGame").classList.contains("hidden")) return;
+      if (e.key === "Enter") { if (S.bloqueado) { e.preventDefault(); nextQuestion(); } return; }
+      if (S.bloqueado) return;
+      const q = S.mazo[S.i];
+      if (q.tipo === "tilde") {
+        if (e.key === "0") { const b = document.querySelector("#qCard .no-tilde-btn"); if (b) responderTilde(b); }
+        return;
+      }
+      const n = parseInt(e.key, 10);
+      if (n >= 1) { const btns = document.querySelectorAll("#qCard .opt"); if (btns[n - 1]) responder(btns[n - 1]); }
+    });
+
+    pintarRecords();
+
+    // Enlace al inicio: funciona con Flask (/) y abriendo el archivo directo (index.html)
+    function rutaInicio() {
+      const local = location.protocol === "file:" || location.pathname.endsWith(".html");
+      return local ? "index.html" : "/";
+    }
+    function irInicio(e) { if (e) e.preventDefault(); location.href = rutaInicio(); }
+    document.querySelectorAll(".link-inicio").forEach(a => { a.href = rutaInicio(); a.addEventListener("click", irInicio); });
+  </script>
+</body>
+</html>

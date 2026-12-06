@@ -117,6 +117,11 @@ def clasificar_con_prolog(original, corregida):
 def index():
     return render_template("index.html")
 
+@app.route("/juego")
+def juego():
+    # Sección del juego "Taller del Copista" para practicar ortografía
+    return render_template("juego.html")
+
 @app.route("/auditar", methods=["POST"])
 def auditar():
     datos = request.get_json() or {}
