@@ -155,13 +155,12 @@ Nota: en 'errores' incluye CADA una de las palabras corregidas individualmente. 
 
     try:
         respuesta = client.models.generate_content(
-            model='gemini-3-flash-preview',
+            model='gemini-3.5-flash',
             contents=prompt_instrucciones,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                temperature=0.1,
                 max_output_tokens=3000,
-                thinking_config=types.ThinkingConfig(thinking_budget=0)
+                thinking_config=types.ThinkingConfig(thinking_level="low")
             )
         )
 
